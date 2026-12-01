@@ -467,8 +467,11 @@ forplot_crossdet <- function(fp_file_path,
                                       station_name = NULL) {
     input_type <- match.arg(tolower(input_type), c("field_sheet", "fp_query_sheet", "monitora", "gigaflor"))
 
-    if (identical(input_type, "gigaflor")) {
-      out <- .harmonize_plot_input(fp_file_path, input_type = "gigaflor",
+    # Field sheets use the same reader as the other forplot_* functions. The
+    # FP query reader merges the metadata row into the header of a field
+    # sheet and then takes "Morphospecies" as the determination.
+    if (input_type %in% c("field_sheet", "gigaflor")) {
+      out <- .harmonize_plot_input(fp_file_path, input_type = input_type,
                                    verbose = FALSE, require_spatial = FALSE)$fp_sheet
       return(as.data.frame(out, stringsAsFactors = FALSE, check.names = FALSE))
     }
@@ -803,33 +806,41 @@ forplot_crossdet <- function(fp_file_path,
   }
 
   # Insert one occurrence.txt file into DuckDB using permissive CSV settings.
-  ins <- function(f, d, fn, encoding, quote, escape) {
+  ins <- function(f, d, encoding, quote) {
     f2 <- gsub("'", "''", normalizePath(f, winslash = "/", mustWork = FALSE))
 
+    # DuckDB's parallel scanner refuses null_padding when a quoted field spans
+    # several lines, which JABOT exports contain, so quoted reads run serially.
     common <- paste0(
       "delim='", gsub("\\\\", "\\\\\\\\", d), "', header=TRUE, nullstr='', ",
       "all_varchar=true, strict_mode=false, ignore_errors=true, null_padding=true, ",
-      "max_line_size=10000000, encoding='", encoding, "', quote='", quote, "', escape='", escape, "'"
+      "max_line_size=10000000, encoding='", encoding, "', quote='", quote, "', escape='", quote, "'",
+      if (nzchar(quote)) ", parallel=false" else ""
     )
 
     DBI::dbExecute(con, paste0(
       "INSERT INTO occ SELECT ",
       paste(sel(f, d), collapse = ", "),
-      " FROM ", fn, "('", f2, "', ", common,
-      if (identical(fn, "read_csv")) ", auto_detect=false" else "",
-      ");"
+      " FROM read_csv_auto('", f2, "', ", common, ");"
     ))
   }
 
   # Load all available occurrence files into the temporary DuckDB table.
+  # JABOT IPT archives declare no field enclosure (fieldsEnclosedBy=""), so
+  # the unquoted read comes first. Stop at the first read that works so no
+  # file is inserted twice, and keep the errors to report them.
+  attempts <- list(
+    c("utf-8", ""), c("utf-8", "\""),
+    c("latin-1", ""), c("latin-1", "\"")
+  )
+  load_errors <- character(0)
   for (f in files) {
     d <- delim1(f)
-    try(ins(f, d, "read_csv_auto", "utf-8", "\"", "\""), silent = TRUE)
-    try(ins(f, d, "read_csv_auto", "latin-1", "\"", "\""), silent = TRUE)
-    try(ins(f, d, "read_csv", "utf-8", "\"", "\""), silent = TRUE)
-    try(ins(f, d, "read_csv", "latin-1", "\"", "\""), silent = TRUE)
-    try(ins(f, d, "read_csv_auto", "utf-8", "", ""), silent = TRUE)
-    try(ins(f, d, "read_csv", "utf-8", "", ""), silent = TRUE)
+    for (a in attempts) {
+      res <- tryCatch(ins(f, d, a[1], a[2]), error = function(e) e)
+      if (!inherits(res, "error")) break
+      load_errors <- c(load_errors, conditionMessage(res))
+    }
   }
 
   herb_q <- paste(sprintf("'%s'", gsub("'", "''", herbaria)), collapse = ", ")
@@ -860,7 +871,11 @@ forplot_crossdet <- function(fp_file_path,
 
   n_loaded <- DBI::dbGetQuery(con, "SELECT COUNT(*) AS n FROM occ_selected;")$n
   if (!isTRUE(n_loaded > 0)) {
-    stop("No records were loaded for herbarium '", herbarium, "'.", call. = FALSE)
+    stop(
+      "No records were loaded for herbarium '", paste(herbaria, collapse = ", "), "'.",
+      if (length(load_errors)) paste0("\nLast read error: ", utils::tail(load_errors, 1)) else "",
+      call. = FALSE
+    )
   }
 
   nums_sql <- paste(sprintf("'%s'", gsub("'", "''", all_numbers)), collapse = ", ")

@@ -86,7 +86,7 @@ testthat::test_that("each voucher is checked only in the herbarium of its collec
   .cc_mocks()
 
   testthat::expect_message(
-    out <- forplot_crossdet(fp, input_type = "field_sheet", path = td),
+    out <- forplot_crossdet(fp, input_type = "fp_query_sheet", path = td),
     "1 voucher\\(s\\) without `collectionCode` were not checked"
   )
   m <- out$matches[order(out$matches$voucher), ]
@@ -103,7 +103,7 @@ testthat::test_that("an explicit `herbaria` checks every voucher there, whatever
   .cc_write_herbarium(td, "INPA", .cc_occ("INPA", "100", "Ocotea", "glomerata"))
   .cc_mocks()
 
-  out <- forplot_crossdet(fp, input_type = "field_sheet", herbaria = "RB", path = td)
+  out <- forplot_crossdet(fp, input_type = "fp_query_sheet", herbaria = "RB", path = td)
   testthat::expect_setequal(out$matches$voucher, c("HM100", "HM101"))
   testthat::expect_true(all(out$matches$herbarium == "RB"))
   testthat::expect_identical(out$unmatched_inventory$voucher, "HM102")
@@ -114,7 +114,7 @@ testthat::test_that("without herbaria nor collectionCode the user is told what t
   fp <- withr::local_tempfile(fileext = ".xlsx"); file.create(fp)
   inv <- .cc_inventory(); inv$collectionCode <- NA
   .cc_mocks(inventory = inv)
-  testthat::expect_error(forplot_crossdet(fp, input_type = "field_sheet", path = tempdir()),
+  testthat::expect_error(forplot_crossdet(fp, input_type = "fp_query_sheet", path = tempdir()),
                          "supply `herbaria`")
 })
 
@@ -134,7 +134,7 @@ testthat::test_that("only the herbaria of collectionCode are downloaded, with ja
     .get_ipt_info = function(...) stop("own downloader should not be used"),
     .package = "forplotR"
   )
-  out <- suppressMessages(forplot_crossdet(fp, input_type = "field_sheet"))
+  out <- suppressMessages(forplot_crossdet(fp, input_type = "fp_query_sheet"))
   testthat::expect_identical(asked, c("INPA", "RB"))
   testthat::expect_setequal(out$matches$voucher, c("HM100", "HM101"))
 })
@@ -159,7 +159,7 @@ testthat::test_that("herbaria jabot_download() could not fetch fall back on the 
     },
     .package = "forplotR"
   )
-  out <- suppressMessages(forplot_crossdet(fp, input_type = "field_sheet"))
+  out <- suppressMessages(forplot_crossdet(fp, input_type = "fp_query_sheet"))
   testthat::expect_identical(own, "INPA")
   testthat::expect_setequal(out$matches$herbarium, c("RB", "INPA"))
 })
@@ -227,7 +227,7 @@ testthat::test_that("verbose runs name the herbaria taken from collectionCode", 
   .cc_write_herbarium(td, "INPA", .cc_occ("INPA", "101", "Ocotea", "glomerata"))
   .cc_mocks()
   msgs <- testthat::capture_messages(
-    forplot_crossdet(fp, input_type = "field_sheet", path = td, verbose = TRUE)
+    forplot_crossdet(fp, input_type = "fp_query_sheet", path = td, verbose = TRUE)
   )
   testthat::expect_true(any(grepl("Herbaria from `collectionCode`: INPA, RB", msgs, fixed = TRUE)))
 })
