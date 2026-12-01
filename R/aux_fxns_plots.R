@@ -684,6 +684,7 @@
     Y = y,
     Family = .get_col(in_dat, .cands("Family", c("Recommended Voucher Family", "Recommended Family", "Family"))),
     `Original determination` = .get_col(in_dat, .cands("Original determination", c(
+      "Original determination",
       "Recommended Voucher Species",
       "Recommended Species",
       "Original Identification",

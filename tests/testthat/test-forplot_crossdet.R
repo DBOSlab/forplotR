@@ -107,7 +107,7 @@ testthat::test_that("forplot_crossdet errors on missing input file", {
   testthat::expect_error(
     forplot_crossdet(
       fp_file_path = "does-not-exist.xlsx",
-      input_type = "field_sheet",
+      input_type = "fp_query_sheet",
       herbaria = "RB",
       save = FALSE
     ),
@@ -134,7 +134,7 @@ testthat::test_that("forplot_crossdet errors when standardized inventory lacks r
   testthat::expect_error(
     forplot_crossdet(
       fp_file_path = fp,
-      input_type = "field_sheet",
+      input_type = "fp_query_sheet",
       herbaria = "RB",
       path = occ_dir,
       save = FALSE
@@ -160,7 +160,7 @@ testthat::test_that("forplot_crossdet normalizes taxon names and omits same_dete
 
   out <- forplot_crossdet(
     fp_file_path = fp,
-    input_type = "field_sheet",
+    input_type = "fp_query_sheet",
     herbaria = "RB",
     path = occ_dir,
     save = FALSE
@@ -209,7 +209,7 @@ testthat::test_that("forplot_crossdet uses fallback scientific name normalizatio
 
   out <- forplot_crossdet(
     fp_file_path = fp,
-    input_type = "field_sheet",
+    input_type = "fp_query_sheet",
     herbaria = "RB",
     path = occ_dir,
     save = FALSE
@@ -326,7 +326,7 @@ testthat::test_that("forplot_crossdet can use auto-download branch via mocked IP
 
   out <- forplot_crossdet(
     fp_file_path = fp,
-    input_type = "field_sheet",
+    input_type = "fp_query_sheet",
     herbaria = "RB",
     path = NULL,
     save = FALSE,
@@ -362,7 +362,7 @@ testthat::test_that("forplot_crossdet writes workbook when save = TRUE", {
 
   invisible(forplot_crossdet(
     fp_file_path = fp,
-    input_type = "field_sheet",
+    input_type = "fp_query_sheet",
     herbaria = "RB",
     path = occ_dir,
     save = TRUE,

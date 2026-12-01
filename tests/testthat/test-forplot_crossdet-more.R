@@ -61,7 +61,7 @@ testthat::skip_if_not_installed("duckdb")
     .env = env
   )
   args <- utils::modifyList(
-    list(fp_file_path = fp, input_type = "field_sheet", herbaria = "RB",
+    list(fp_file_path = fp, input_type = "fp_query_sheet", herbaria = "RB",
          path = occ_dir, dbdir = withr::local_tempfile(fileext = ".duckdb",
                                                        .local_envir = env)),
     list(...)
