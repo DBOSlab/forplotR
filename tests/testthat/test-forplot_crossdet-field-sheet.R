@@ -113,3 +113,50 @@ testthat::test_that("loading names the herbarium when it has no records", {
     "No records were loaded for herbarium 'HUEFS'"
   )
 })
+
+testthat::test_that("every read attempt is tried and the last read error is reported", {
+  fp <- .fs_write_field_sheet()
+  occ_dir <- .fs_write_occurrence(tempfile("occdir_"))
+  .fs_mocks()
+
+  # DuckDB reads almost any text file, so the failing read is simulated.
+  real_exec <- DBI::dbExecute
+  n_insert <- 0L
+  testthat::local_mocked_bindings(
+    dbExecute = function(conn, statement, ...) {
+      if (startsWith(statement, "INSERT INTO occ ")) {
+        n_insert <<- n_insert + 1L
+        stop("simulated read failure ", n_insert)
+      }
+      real_exec(conn, statement, ...)
+    },
+    .package = "DBI"
+  )
+
+  testthat::expect_error(
+    forplot_crossdet(fp, input_type = "field_sheet", herbaria = "RB",
+                     path = occ_dir, save = FALSE),
+    "No records were loaded for herbarium 'RB'.\nLast read error: simulated read failure 4",
+    fixed = TRUE
+  )
+  testthat::expect_equal(n_insert, 4L)
+})
+
+testthat::test_that("the FP query reader takes Original determination over Morphospecies", {
+  # Not a complete field sheet, so the reader picks each column by name
+  sheet <- data.frame(
+    `Tag No` = c("1", "2"), T1 = c("1", "1"), X = c("2", "5"), Y = c("3", "6"),
+    Family = c("Lauraceae", "Fabaceae"),
+    `Original determination` = c("Ocotea indet", "Arapatiella psilophylla"),
+    Morphospecies = c("casca doce", "det A. Silva 5/11/25"),
+    D = c("150", "230"), Voucher = c("HM100", "HM101"),
+    check.names = FALSE, stringsAsFactors = FALSE
+  )
+  p <- tempfile(fileext = ".xlsx")
+  openxlsx::write.xlsx(sheet, p)
+
+  out <- .fp_query_to_field_sheet_df(p)
+
+  testthat::expect_equal(out$`Original determination`, c("Ocotea indet", "Arapatiella psilophylla"))
+  testthat::expect_equal(out$Morphospecies, c("casca doce", "det A. Silva 5/11/25"))
+})
